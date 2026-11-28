@@ -236,11 +236,10 @@ func joinGroup(connId, group string) error {
 	groupsMu.Lock()
 	g, ok := groups[group]
 	if !ok {
-		g = &Group{count: 1, members: base.NewMap[*Client, struct{}](base.PointerHash[Client], groupShards)}
+		g = &Group{members: base.NewMap[*Client, struct{}](base.PointerHash[Client], groupShards)}
 		groups[group] = g
-	} else {
-		g.count++ // keep g alive outside lock
 	}
+	g.count++ // keep g alive outside lock
 	groupsMu.Unlock()
 	g.members.Store(c, struct{}{})
 	return nil
