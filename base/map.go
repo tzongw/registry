@@ -3,6 +3,7 @@ package base
 import (
 	"hash/fnv"
 	"runtime"
+	"strconv"
 	"sync"
 	"unsafe"
 )
@@ -24,7 +25,12 @@ func IntegerHash[K Integer](k K) uint {
 }
 
 func PointerHash[T any](k *T) uint {
-	return uint(uintptr(unsafe.Pointer(k))) >> 3 // Align 8 bytes
+	// Fibonacci hashing: multiply by golden ratio, take high bits.
+	// Low bits of aligned pointers are zero, so shifting alone clusters shards.
+	if strconv.IntSize == 64 {
+		return uint(uint64(uintptr(unsafe.Pointer(k))) * 0x9E3779B97F4A7C15 >> 32)
+	}
+	return uint(uint32(uintptr(unsafe.Pointer(k))) * 0x9E3779B9 >> 16)
 }
 
 func StringHash[K ~string](k K) uint {
