@@ -22,6 +22,7 @@ const (
 	maxMessageBufReuseCap = 8
 	maxMessageSendCount   = 1024
 	groupShards           = 32
+	maxSyncBroadcast      = 128
 )
 
 var clients = base.NewMap[string, *Client](base.StringHash[string], 128)
@@ -292,16 +293,25 @@ func broadcastMessage(group string, exclude []string, msg *message) {
 	}
 	groupsMu.Lock()
 	g, ok := groups[group]
+	var count int
+	if ok {
+		count = g.count
+	}
 	groupsMu.Unlock()
 	if !ok {
 		return
 	}
-	go g.members.Range(func(c *Client, _ struct{}) bool {
+	send := func(c *Client, _ struct{}) bool {
 		if !slices.Contains(exclude, c.id) {
 			c.sendMessage(msg)
 		}
 		return true
-	})
+	}
+	if count <= maxSyncBroadcast {
+		g.members.Range(send) // small group: skip goroutine overhead
+	} else {
+		go g.members.Range(send) // large group: don't block the RPC loop
+	}
 }
 
 func cleanClient(c *Client) {
